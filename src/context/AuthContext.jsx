@@ -15,6 +15,10 @@ import {
 
 const AuthContext = createContext(null);
 
+function normalizeRole(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : null;
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState(null);
@@ -27,19 +31,47 @@ export function AuthProvider({ children }) {
     if (!activeSession?.user) {
       setRole(null);
       setDoctorId(null);
-      return { role: null, doctorId: null };
+      return {
+        email: null,
+        userId: null,
+        role: null,
+        rpcRole: null,
+        profileError: '',
+        doctorId: null,
+      };
     }
 
-    const userRole = await getMyRole();
-    setRole(userRole);
+    const userId = activeSession.user.id;
+    let rpcRoleRaw = null;
+    let rpcError = '';
+
+    try {
+      rpcRoleRaw = await getMyRole();
+    } catch (err) {
+      rpcError = err?.message || 'Failed to execute my_role().';
+    }
+
+    const verifiedRole = normalizeRole(rpcRoleRaw);
+    setRole(verifiedRole);
 
     let resolvedDoctorId = null;
-    if (userRole === 'doctor') {
-      resolvedDoctorId = await getMyDoctorId();
+    if (verifiedRole === 'doctor') {
+      try {
+        resolvedDoctorId = await getMyDoctorId();
+      } catch (err) {
+        console.error('Failed to resolve my_doctor_id():', err);
+      }
     }
     setDoctorId(resolvedDoctorId);
 
-    return { role: userRole, doctorId: resolvedDoctorId };
+    return {
+      email: activeSession.user.email || null,
+      userId,
+      role: verifiedRole,
+      rpcRole: rpcRoleRaw ?? null,
+      profileError: rpcError,
+      doctorId: resolvedDoctorId,
+    };
   }, []);
 
   useEffect(() => {
@@ -121,11 +153,13 @@ export function AuthProvider({ children }) {
   const signIn = async (email, password) => {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error(
-        'Missing VITE_SUPABASE_ANON_KEY. Configure it in your .env file first.'
+        'Unable to connect to Supabase. Missing VITE_SUPABASE_ANON_KEY in .env.'
       );
     }
 
     signingInRef.current = true;
+    setRole(null);
+    setDoctorId(null);
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),

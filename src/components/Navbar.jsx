@@ -111,19 +111,16 @@ export default function Navbar() {
 
   const renderSignedInControls = () => (
     <>
-      <div className="user-chip">
-        <span className={`role-dot ${role === 'doctor' ? 'pink' : 'blue'}`} />
-        <span className="user-email">{user.email}</span>
-        {role && (
-          <span className="role-pill">
-            {role === 'desk' ? 'Receptionist' : 'Doctor'}
-          </span>
-        )}
-      </div>
+      {!isDoctorPage && !isDeskPage && (
+        <div className="user-chip">
+          <span className={`role-dot ${role === 'doctor' ? 'pink' : 'blue'}`} />
+          <span className="user-email">{user.email}</span>
+        </div>
+      )}
       <button
         type="button"
         onClick={handleSignOut}
-        className="btn btn-outline btn-sm"
+        className={`btn btn-sm ${isDoctorPage ? 'btn-soft-pink' : 'btn-outline'}`}
       >
         <LogOut size={15} />
         <span>Sign Out</span>
@@ -140,57 +137,27 @@ export default function Navbar() {
           </span>
           <span className="brand-text">
             <span className="brand-name">Heartfelt – Healing Clinic</span>
-            <span className="brand-tagline">Healthcare Queue System</span>
           </span>
         </Link>
 
-        <button
-          type="button"
-          className="nav-menu-toggle"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        {!((isDoctorPage || isDeskPage) && user) && (
+          <button
+            type="button"
+            className="nav-menu-toggle"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        )}
 
-        <div className={`navbar-collapse ${menuOpen ? 'open' : ''}`}>
+        <div
+          className={`navbar-collapse ${menuOpen || ((isDoctorPage || isDeskPage) && user) ? 'open' : ''}`}
+        >
           <nav className="nav-links" aria-label="Primary navigation">
-            {isDoctorPage && user && role === 'doctor' ? (
-              <>
-                <Link
-                  to="/doctor"
-                  className={`nav-link ${isActive('/doctor') ? 'active' : ''}`}
-                >
-                  <Stethoscope size={16} />
-                  <span>Doctor Dashboard</span>
-                </Link>
-                <Link
-                  to="/display"
-                  className={`nav-link ${isActive('/display') ? 'active' : ''}`}
-                >
-                  <Monitor size={16} />
-                  <span>Public Display</span>
-                </Link>
-              </>
-            ) : isDeskPage && user && role === 'desk' ? (
-              <>
-                <Link
-                  to="/desk"
-                  className={`nav-link ${isActive('/desk') ? 'active' : ''}`}
-                >
-                  <Users size={16} />
-                  <span>Receptionist Dashboard</span>
-                </Link>
-                <Link
-                  to="/display"
-                  className={`nav-link ${isActive('/display') ? 'active' : ''}`}
-                >
-                  <Monitor size={16} />
-                  <span>Public Display</span>
-                </Link>
-              </>
-            ) : isDisplayPage ? (
+            {(isDoctorPage && user && role === 'doctor') ||
+            (isDeskPage && user && role === 'desk') ? null : isDisplayPage ? (
               <>
                 <Link to="/" className="nav-link">
                   <span>Home</span>
@@ -234,13 +201,6 @@ export default function Navbar() {
                   className={`nav-link ${isHomeSection('#contact') ? 'active' : ''}`}
                 >
                   <span>Contact</span>
-                </Link>
-                <Link
-                  to="/display"
-                  className={`nav-link ${isActive('/display') ? 'active' : ''}`}
-                >
-                  <Monitor size={16} />
-                  <span>Public Display</span>
                 </Link>
                 {user && role === 'doctor' && (
                   <Link to="/doctor" className="nav-link">

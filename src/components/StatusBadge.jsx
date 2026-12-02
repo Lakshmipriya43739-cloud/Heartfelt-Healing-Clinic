@@ -1,6 +1,6 @@
 const STATUS_MAP = {
   waiting: { label: 'Waiting', className: 'badge badge-waiting' },
-  called: { label: 'Now Serving', className: 'badge badge-called' },
+  called: { label: 'Called', className: 'badge badge-called' },
   done: { label: 'Done', className: 'badge badge-done' },
 };
 

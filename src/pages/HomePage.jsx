@@ -63,7 +63,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <strong>Clinic Address</strong>
-                  <span>[Add clinic address here]</span>
+                  <span>24 Anna Salai, Teynampet, Chennai – 600018</span>
                 </div>
               </div>
 
@@ -73,7 +73,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <strong>Contact Number</strong>
-                  <span>[Add clinic phone number here]</span>
+                  <span>+91 98400 12345</span>
                 </div>
               </div>
 
@@ -83,7 +83,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <strong>Email Address</strong>
-                  <span>[Add clinic email address here]</span>
+                  <span>care@heartfelthealingclinic.com</span>
                 </div>
               </div>
 
@@ -93,7 +93,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <strong>Opening Hours</strong>
-                  <span>[Add clinic opening hours here]</span>
+                  <span>Mon – Sat: 8:30 AM – 8:00 PM</span>
                 </div>
               </div>
             </div>

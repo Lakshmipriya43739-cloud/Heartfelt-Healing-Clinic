@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ListChecks, Search } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 function formatTime(isoString) {
   if (!isoString) return '—';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 export default function PatientTable({
@@ -15,8 +20,12 @@ export default function PatientTable({
   showDoctorColumn = false,
   loading = false,
   error = '',
+  embedded = false,
+  hideHeaderCount = false,
+  accentColor = '',
   title = 'Patient List',
   subtitle = 'Search and filter clinic visits',
+  emptyMessage = 'No patient visits found for this date.',
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -62,15 +71,34 @@ export default function PatientTable({
   }, [visits]);
 
   return (
-    <section className="card">
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">{title}</h2>
-          <p className="card-subtitle">{subtitle}</p>
+    <section className={embedded ? 'desk-table-section' : 'card'}>
+      <div className={embedded ? 'embedded-table-header' : 'card-header'}>
+        <div className={embedded ? 'embedded-title-row' : 'title-with-accent'}>
+          {embedded && <ListChecks size={18} className="embedded-list-icon" />}
+          {!embedded && accentColor && (
+            <span
+              className={`title-accent-bar ${accentColor}`}
+              aria-hidden="true"
+            />
+          )}
+          <div>
+            <h2 className="card-title">{title}</h2>
+            {!embedded && subtitle && (
+              <p className="card-subtitle">{subtitle}</p>
+            )}
+          </div>
         </div>
-        <span className="count-pill">
-          {error ? 'Error' : loading ? 'Loading...' : `${filteredVisits.length} shown`}
-        </span>
+        {!hideHeaderCount && (
+          <span className="count-pill">
+            {error
+              ? 'Error'
+              : loading
+                ? 'Loading...'
+                : embedded
+                  ? `Total: ${visits.length}`
+                  : `${filteredVisits.length} shown`}
+          </span>
+        )}
       </div>
 
       {error && (
@@ -85,10 +113,10 @@ export default function PatientTable({
           <input
             type="search"
             className="search-input"
-            placeholder="Search by patient name, mobile, or token #..."
+            placeholder="Search by patient name or mobile number..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search patients"
+            aria-label="Search patients by name or mobile number"
           />
         </div>
 
@@ -113,7 +141,7 @@ export default function PatientTable({
             {[
               { key: 'all', label: `All (${statusCounts.all})` },
               { key: 'waiting', label: `Waiting (${statusCounts.waiting})` },
-              { key: 'called', label: `Serving (${statusCounts.called})` },
+              { key: 'called', label: `Called (${statusCounts.called})` },
               { key: 'done', label: `Done (${statusCounts.done})` },
             ].map((tab) => (
               <button
@@ -135,15 +163,15 @@ export default function PatientTable({
         <table className="data-table">
           <thead>
             <tr>
-              <th>Token</th>
-              <th>Patient</th>
+              <th>Queue Number</th>
+              <th>Patient Name</th>
               <th>Age</th>
-              <th>Mobile</th>
+              <th>Mobile Number</th>
               {showDoctorColumn && <th>Doctor</th>}
-              <th>Status</th>
-              <th>Registered</th>
-              <th>Called</th>
-              <th>Done</th>
+              <th>Registration Time</th>
+              <th>Called Time</th>
+              <th>Done Time</th>
+              <th>Current Status</th>
             </tr>
           </thead>
           <tbody>
@@ -159,10 +187,16 @@ export default function PatientTable({
                   Unable to display visits due to a database error.
                 </td>
               </tr>
+            ) : visits.length === 0 ? (
+              <tr>
+                <td colSpan={showDoctorColumn ? 9 : 8} className="empty-cell">
+                  {emptyMessage}
+                </td>
+              </tr>
             ) : filteredVisits.length === 0 ? (
               <tr>
                 <td colSpan={showDoctorColumn ? 9 : 8} className="empty-cell">
-                  No patient visits match the current filter.
+                  No registered patients match your search or filter.
                 </td>
               </tr>
             ) : (
@@ -180,12 +214,12 @@ export default function PatientTable({
                   {showDoctorColumn && (
                     <td>{doctorNameMap[visit.doctor_id] || 'Unknown Doctor'}</td>
                   )}
-                  <td>
-                    <StatusBadge status={visit.status} />
-                  </td>
                   <td className="time-cell">{formatTime(visit.registered_at)}</td>
                   <td className="time-cell">{formatTime(visit.called_at)}</td>
                   <td className="time-cell">{formatTime(visit.done_at)}</td>
+                  <td>
+                    <StatusBadge status={visit.status} />
+                  </td>
                 </tr>
               ))
             )}

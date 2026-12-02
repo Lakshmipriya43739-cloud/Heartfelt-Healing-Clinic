@@ -1,33 +1,55 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  CheckCircle,
-  Clock,
-  RefreshCw,
-  Stethoscope,
-  Users,
-} from 'lucide-react';
+import { BarChart3, Calendar, RefreshCw } from 'lucide-react';
+import receptionistBgImg from '../assets/receptionist-bg.jpg';
 import PatientRegistrationForm from '../components/PatientRegistrationForm';
 import PatientTable from '../components/PatientTable';
-import StatCard from '../components/StatCard';
 import {
   fetchDoctors,
-  fetchQueueCounters,
   fetchVisits,
   getTodayDateString,
 } from '../lib/supabase';
 
+function getIndiaHourDetails(isoString) {
+  if (!isoString) return null;
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const indiaDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    hour12: false,
+  }).format(date);
+
+  const hour24 = Number(hourStr) % 24;
+  if (Number.isNaN(hour24)) return null;
+
+  const suffix = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+
+  return {
+    indiaDate,
+    hour24,
+    label: `${hour12} ${suffix}`,
+  };
+}
+
 export default function DeskDashboard() {
-  const [selectedDate, setSelectedDate] = useState(getTodayDateString);
+  const todayDate = getTodayDateString();
+
   const [doctors, setDoctors] = useState([]);
   const [visits, setVisits] = useState([]);
-  const [counters, setCounters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const [queryErrors, setQueryErrors] = useState({
     doctors: '',
     visits: '',
-    counters: '',
   });
 
   const loadData = useCallback(
@@ -38,14 +60,12 @@ export default function DeskDashboard() {
         setLoading(true);
       }
 
-      const [doctorsResult, visitsResult, countersResult] =
-        await Promise.allSettled([
-          fetchDoctors(),
-          fetchVisits({ visitDate: selectedDate }),
-          fetchQueueCounters(selectedDate),
-        ]);
+      const [doctorsResult, visitsResult] = await Promise.allSettled([
+        fetchDoctors(),
+        fetchVisits({ visitDate: todayDate }),
+      ]);
 
-      const nextErrors = { doctors: '', visits: '', counters: '' };
+      const nextErrors = { doctors: '', visits: '' };
 
       if (doctorsResult.status === 'fulfilled') {
         setDoctors(doctorsResult.value);
@@ -63,19 +83,11 @@ export default function DeskDashboard() {
           visitsResult.reason?.message || 'Failed to load visits.';
       }
 
-      if (countersResult.status === 'fulfilled') {
-        setCounters(countersResult.value);
-      } else {
-        setCounters([]);
-        nextErrors.counters =
-          countersResult.reason?.message || 'Failed to load queue counters.';
-      }
-
       setQueryErrors(nextErrors);
       setLoading(false);
       setRefreshing(false);
     },
-    [selectedDate]
+    [todayDate]
   );
 
   useEffect(() => {
@@ -83,255 +95,228 @@ export default function DeskDashboard() {
   }, [loadData]);
 
   useEffect(() => {
-    if (!autoRefresh) return undefined;
     const timer = setInterval(() => {
       loadData(true);
     }, 15000);
     return () => clearInterval(timer);
-  }, [autoRefresh, loadData]);
+  }, [loadData]);
 
-  const stats = useMemo(() => {
-    if (loading || queryErrors.visits) {
-      return {
-        total: '—',
-        waiting: '—',
-        called: '—',
-        done: '—',
+  const hourlyByDoctor = useMemo(() => {
+    const seenVisitIds = new Set();
+    const countsMap = {};
+
+    for (const doc of doctors) {
+      countsMap[doc.id] = {
+        doctorId: doc.id,
+        doctorName: doc.name,
+        totalPatients: 0,
+        hours: {},
       };
     }
 
-    const waiting = visits.filter((v) => v.status === 'waiting').length;
-    const called = visits.filter((v) => v.status === 'called').length;
-    const done = visits.filter((v) => v.status === 'done').length;
-    return {
-      total: visits.length,
-      waiting,
-      called,
-      done,
-    };
-  }, [visits, loading, queryErrors.visits]);
+    for (const visit of visits) {
+      if (!visit?.id || seenVisitIds.has(visit.id)) continue;
+      seenVisitIds.add(visit.id);
 
-  const doctorQueues = useMemo(() => {
-    const counterMap = {};
-    for (const c of counters) {
-      counterMap[c.doctor_id] = c.last_number;
+      const details = getIndiaHourDetails(visit.registered_at);
+      if (!details || details.indiaDate !== todayDate) continue;
+
+      const docId = visit.doctor_id || 'unknown';
+      if (!countsMap[docId]) {
+        countsMap[docId] = {
+          doctorId: docId,
+          doctorName: 'Assigned Doctor',
+          totalPatients: 0,
+          hours: {},
+        };
+      }
+
+      const bucket = countsMap[docId];
+      bucket.totalPatients += 1;
+      if (!bucket.hours[details.hour24]) {
+        bucket.hours[details.hour24] = {
+          hour24: details.hour24,
+          label: details.label,
+          count: 0,
+        };
+      }
+      bucket.hours[details.hour24].count += 1;
     }
 
-    return doctors.map((doctor) => {
-      const docVisits = visits.filter((v) => v.doctor_id === doctor.id);
-      const serving = docVisits.find((v) => v.status === 'called') || null;
-      const waitingList = docVisits
-        .filter((v) => v.status === 'waiting')
-        .sort((a, b) => a.queue_number - b.queue_number);
-      const doneCount = docVisits.filter((v) => v.status === 'done').length;
-      const maxVisitToken = docVisits.reduce(
-        (max, v) => Math.max(max, v.queue_number || 0),
-        0
+    let maxHourlyCount = 1;
+    const summaryList = Object.values(countsMap).map((entry) => {
+      const sortedHours = Object.values(entry.hours).sort(
+        (a, b) => a.hour24 - b.hour24
       );
-      const lastIssued = counterMap[doctor.id] ?? maxVisitToken;
-
+      for (const h of sortedHours) {
+        if (h.count > maxHourlyCount) {
+          maxHourlyCount = h.count;
+        }
+      }
       return {
-        doctor,
-        serving,
-        waitingList,
-        doneCount,
-        lastIssued,
+        doctorId: entry.doctorId,
+        doctorName: entry.doctorName,
+        totalPatients: entry.totalPatients,
+        hours: sortedHours,
       };
     });
-  }, [doctors, visits, counters]);
+
+    return {
+      doctors: summaryList,
+      maxHourlyCount,
+    };
+  }, [doctors, visits, todayDate]);
 
   return (
-    <main className="page-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Receptionist Dashboard</h1>
-          <p className="page-subtitle">
-            Register patients, monitor doctor queues, and search daily visits
-          </p>
-        </div>
+    <div
+      className="desk-dashboard-bg"
+      style={{ backgroundImage: `url(${receptionistBgImg})` }}
+    >
+      <div className="desk-dashboard-overlay">
+        <main className="page-container desk-container">
+          <div className="page-header desk-header">
+            <div>
+              <h1 className="page-title">Receptionist Dashboard</h1>
+              <p className="page-subtitle">
+                Register patients and manage today&apos;s queue
+              </p>
+              <span className="desk-title-accent" aria-hidden="true" />
+            </div>
 
-        <div className="header-controls">
-          <label className="date-control">
-            <span>Date</span>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-            />
-          </label>
+            <div className="header-controls">
+              <div className="date-control" aria-label="Today's date in India time">
+                <Calendar size={15} />
+                <span>Today (IST):</span>
+                <strong>{todayDate}</strong>
+              </div>
 
-          <label className="toggle-control">
-            <input
-              type="checkbox"
-              checked={autoRefresh}
-              onChange={(e) => setAutoRefresh(e.target.checked)}
-            />
-            <span>Auto-refresh (15s)</span>
-          </label>
-
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => loadData(true)}
-            disabled={refreshing || loading}
-          >
-            <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {queryErrors.doctors && (
-        <div className="alert alert-error" role="alert">
-          <strong>Doctors query failed:</strong> {queryErrors.doctors}
-        </div>
-      )}
-
-      {queryErrors.visits && (
-        <div className="alert alert-error" role="alert">
-          <strong>Visits query failed:</strong> {queryErrors.visits}
-        </div>
-      )}
-
-      {queryErrors.counters && (
-        <div className="alert alert-error" role="alert">
-          <strong>Queue counters query failed:</strong> {queryErrors.counters}
-        </div>
-      )}
-
-      <section className="stats-grid" aria-label="Queue summary">
-        <StatCard
-          icon={Users}
-          label="Total Patients"
-          value={stats.total}
-          subtitle={queryErrors.visits ? 'Unavailable (query error)' : `For ${selectedDate}`}
-          accent="blue"
-        />
-        <StatCard
-          icon={Clock}
-          label="Waiting"
-          value={stats.waiting}
-          subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Waiting in queue'}
-          accent="blue"
-        />
-        <StatCard
-          icon={Stethoscope}
-          label="Currently Called"
-          value={stats.called}
-          subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Active consultations'}
-          accent="pink"
-        />
-        <StatCard
-          icon={CheckCircle}
-          label="Completed"
-          value={stats.done}
-          subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Marked done'}
-          accent="neutral"
-        />
-      </section>
-
-      <section className="queue-overview-section">
-        <div className="section-heading">
-          <h2>Queue Management by Doctor</h2>
-          <span>Live status across consultation rooms</span>
-        </div>
-
-        {loading ? (
-          <div className="card empty-box">Loading doctor queues...</div>
-        ) : queryErrors.doctors ? (
-          <div className="card empty-box">
-            Unable to load doctor queues: {queryErrors.doctors}
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => loadData(true)}
+                disabled={refreshing || loading}
+              >
+                <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
-        ) : doctorQueues.length === 0 ? (
-          <div className="card empty-box">
-            No doctors returned from the database. Check whether the Front Desk role has read access to the <code>doctors</code> table.
-          </div>
-        ) : (
-          <div className="doctor-queue-grid">
-            {doctorQueues.map(
-              ({ doctor, serving, waitingList, doneCount, lastIssued }) => (
-                <article key={doctor.id} className="doctor-queue-card">
-                  <div className="dq-top">
-                    <div>
-                      <h3>{doctor.name}</h3>
-                      <span className="dq-meta">
-                        Last Token Issued:{' '}
-                        {queryErrors.counters && queryErrors.visits
-                          ? '—'
-                          : `#${lastIssued || 0}`}
-                      </span>
-                    </div>
-                    <span className="dq-waiting-pill">
-                      {queryErrors.visits ? '— waiting' : `${waitingList.length} waiting`}
-                    </span>
-                  </div>
 
-                  <div className="dq-serving-box">
-                    <span className="dq-label">Now Serving</span>
-                    {queryErrors.visits ? (
-                      <div className="dq-idle">Unavailable (visits failed)</div>
-                    ) : serving ? (
-                      <div className="dq-serving-info">
-                        <span className="dq-token">#{serving.queue_number}</span>
-                        <span className="dq-patient">{serving.patient_name}</span>
-                      </div>
-                    ) : (
-                      <div className="dq-idle">No active patient</div>
-                    )}
-                  </div>
-
-                  <div className="dq-next-box">
-                    <span className="dq-label">Next in Queue</span>
-                    {queryErrors.visits ? (
-                      <span className="dq-idle-sm">Unavailable (visits failed)</span>
-                    ) : waitingList.length > 0 ? (
-                      <div className="token-list">
-                        {waitingList.slice(0, 4).map((w) => (
-                          <span key={w.id} className="mini-token" title={w.patient_name}>
-                            #{w.queue_number}
-                          </span>
-                        ))}
-                        {waitingList.length > 4 && (
-                          <span className="mini-token more">
-                            +{waitingList.length - 4}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="dq-idle-sm">Queue is empty</span>
-                    )}
-                  </div>
-
-                  <div className="dq-footer">
-                    <span>
-                      Completed today: {queryErrors.visits ? '—' : doneCount}
-                    </span>
-                  </div>
-                </article>
-              )
+          <div className="desk-unified-wrapper">
+            {queryErrors.doctors && (
+              <div className="alert alert-error" role="alert">
+                <strong>Doctors query failed:</strong> {queryErrors.doctors}
+              </div>
             )}
+
+            {queryErrors.visits && (
+              <div className="alert alert-error" role="alert">
+                <strong>Visits query failed:</strong> {queryErrors.visits}
+              </div>
+            )}
+
+            <div className="desk-unified-card">
+              <PatientRegistrationForm
+                doctors={doctors}
+                doctorsError={queryErrors.doctors}
+                loadingDoctors={loading}
+                embedded
+                onRegistered={() => loadData(true)}
+              />
+
+              <PatientTable
+                visits={visits}
+                doctors={doctors}
+                showDoctorColumn
+                loading={loading}
+                error={queryErrors.visits}
+                embedded
+                title="Today's Registered Patients"
+                subtitle={`Patients registered on ${todayDate} (IST)`}
+                emptyMessage="No patients have been registered today yet."
+              />
+            </div>
+
+            <section className="desk-hourly-section" aria-label="Patients per doctor per hour">
+              <div className="card hourly-analytics-card">
+                <div className="card-header">
+                  <div className="title-with-accent">
+                    <span className="title-accent-bar blue" aria-hidden="true" />
+                    <div>
+                      <h2 className="card-title">Patients Per Doctor Per Hour</h2>
+                      <p className="card-subtitle">
+                        Today&apos;s registration volume grouped by hour ({todayDate} IST)
+                      </p>
+                    </div>
+                  </div>
+                  <span className="count-pill">
+                    <BarChart3 size={13} style={{ marginRight: '5px' }} />
+                    Hourly Stats
+                  </span>
+                </div>
+
+                {loading ? (
+                  <div className="empty-box">Loading hourly counts...</div>
+                ) : queryErrors.visits ? (
+                  <div className="alert alert-error">
+                    Unable to compute hourly analytics due to visits query error.
+                  </div>
+                ) : hourlyByDoctor.doctors.length === 0 ? (
+                  <div className="empty-box">No doctor records available.</div>
+                ) : (
+                  <div className="hourly-doctor-grid">
+                    {hourlyByDoctor.doctors.map((doc) => (
+                      <article key={doc.doctorId} className="hourly-doctor-box">
+                        <div className="hourly-doctor-head">
+                          <h3>{doc.doctorName}</h3>
+                          <span className="pill-pink">
+                            {doc.totalPatients}{' '}
+                            {doc.totalPatients === 1 ? 'patient' : 'patients'}
+                          </span>
+                        </div>
+
+                        {doc.hours.length === 0 ? (
+                          <p className="hourly-empty-text">
+                            No registrations recorded today yet.
+                          </p>
+                        ) : (
+                          <ul className="hourly-bars-list">
+                            {doc.hours.map((slot) => {
+                              const widthPercent = Math.max(
+                                12,
+                                Math.round(
+                                  (slot.count / hourlyByDoctor.maxHourlyCount) * 100
+                                )
+                              );
+                              return (
+                                <li key={slot.hour24} className="hourly-bar-row">
+                                  <span className="hourly-time-label">
+                                    {slot.label}
+                                  </span>
+                                  <div className="hourly-track" aria-hidden="true">
+                                    <div
+                                      className="hourly-fill"
+                                      style={{ width: `${widthPercent}%` }}
+                                    />
+                                  </div>
+                                  <span className="hourly-count-text">
+                                    {slot.count}{' '}
+                                    {slot.count === 1 ? 'patient' : 'patients'}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
-        )}
-      </section>
-
-      <section className="desk-main-grid">
-        <PatientRegistrationForm
-          doctors={doctors}
-          doctorsError={queryErrors.doctors}
-          loadingDoctors={loading}
-          onRegistered={() => loadData(true)}
-        />
-
-        <PatientTable
-          visits={visits}
-          doctors={doctors}
-          showDoctorColumn
-          loading={loading}
-          error={queryErrors.visits}
-          title="Patient List & Search"
-          subtitle="Search registered patients by name, mobile, or queue number"
-        />
-      </section>
-    </main>
+        </main>
+      </div>
+    </div>
   );
 }

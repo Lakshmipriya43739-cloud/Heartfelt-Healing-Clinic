@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
+export const RECEPTIONIST_EMAIL = 'desk@test.com';
+
 export const supabaseUrl =
   import.meta.env.VITE_SUPABASE_URL || 'https://tupubpufrfekkpgpmobl.supabase.co';
 export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -30,6 +32,24 @@ export async function getMyRole() {
   const { data, error } = await supabase.rpc('my_role');
   if (error) throw error;
   return data;
+}
+
+export function formatAuthErrorMessage(err) {
+  const msg = (err?.message || '').toLowerCase();
+  if (
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid_credentials')
+  ) {
+    return 'Incorrect email or password.';
+  }
+  if (
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('not configured')
+  ) {
+    return 'Unable to connect to Supabase. Check your internet connection and .env settings.';
+  }
+  return err?.message || 'Authentication failed.';
 }
 
 export async function getMyDoctorId() {
@@ -71,17 +91,18 @@ export async function fetchVisits({ visitDate, doctorId } = {}) {
   return data || [];
 }
 
-export async function fetchQueueCounters(visitDate) {
+export async function searchPreviousPatients(term) {
   if (!supabase) throw new Error('Supabase is not configured.');
-  let query = supabase
-    .from('queue_counters')
-    .select('doctor_id, visit_date, last_number');
+  const clean = term.trim();
+  if (!clean) return [];
 
-  if (visitDate) {
-    query = query.eq('visit_date', visitDate);
-  }
+  const { data, error } = await supabase
+    .from('visits')
+    .select('patient_name, age, mobile, registered_at')
+    .or(`mobile.ilike.%${clean}%,patient_name.ilike.%${clean}%`)
+    .order('registered_at', { ascending: false })
+    .limit(5);
 
-  const { data, error } = await query;
   if (error) throw error;
   return data || [];
 }
