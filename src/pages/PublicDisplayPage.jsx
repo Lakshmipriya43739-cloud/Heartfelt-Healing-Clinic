@@ -82,7 +82,7 @@ export default function PublicDisplayPage() {
             <Monitor size={15} />
             <span>Live Waiting Room Display</span>
           </div>
-          <h1 className="page-title">Clinic Queue Status</h1>
+          <h1 className="page-title">Heartfelt – Healing Clinic Queue Status</h1>
           <p className="page-subtitle">
             Please watch your token number and proceed when called
           </p>

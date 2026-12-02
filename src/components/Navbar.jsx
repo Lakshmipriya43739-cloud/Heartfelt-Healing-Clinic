@@ -33,8 +33,8 @@ export default function Navbar() {
             <Activity size={20} strokeWidth={2.5} />
           </span>
           <span className="brand-text">
-            <span className="brand-name">ClinicFlow</span>
-            <span className="brand-tagline">Queue Management</span>
+            <span className="brand-name">Heartfelt – Healing Clinic</span>
+            <span className="brand-tagline">Patient Management</span>
           </span>
         </Link>
 

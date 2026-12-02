@@ -15,7 +15,7 @@ function HomeRedirect() {
       <div className="page-center">
         <div className="loading-card">
           <div className="spinner" aria-hidden="true" />
-          <p>Loading ClinicFlow...</p>
+          <p>Loading Heartfelt – Healing Clinic...</p>
         </div>
       </div>
     );

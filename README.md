@@ -1,4 +1,4 @@
-# ClinicFlow
+# Heartfelt – Healing Clinic
 
 Clinic Queue Management System built with React, Vite, JavaScript/JSX, and Supabase.
 

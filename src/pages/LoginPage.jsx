@@ -50,8 +50,8 @@ export default function LoginPage() {
             <Activity size={26} strokeWidth={2.5} />
           </span>
           <div>
-            <h1>ClinicFlow</h1>
-            <p>Clinic Queue Management System</p>
+            <h1>Heartfelt – Healing Clinic</h1>
+            <p>Patient Management System</p>
           </div>
         </div>
 
