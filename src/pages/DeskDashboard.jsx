@@ -144,9 +144,9 @@ export default function DeskDashboard() {
     <main className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Front Desk Dashboard</h1>
+          <h1 className="page-title">Receptionist Dashboard</h1>
           <p className="page-subtitle">
-            Register patients, manage active doctor queues, and search visits
+            Register patients, monitor doctor queues, and search daily visits
           </p>
         </div>
 
@@ -202,7 +202,7 @@ export default function DeskDashboard() {
       <section className="stats-grid" aria-label="Queue summary">
         <StatCard
           icon={Users}
-          label="Total Visits"
+          label="Total Patients"
           value={stats.total}
           subtitle={queryErrors.visits ? 'Unavailable (query error)' : `For ${selectedDate}`}
           accent="blue"
@@ -211,12 +211,12 @@ export default function DeskDashboard() {
           icon={Clock}
           label="Waiting"
           value={stats.waiting}
-          subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Patients in queue'}
+          subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Waiting in queue'}
           accent="blue"
         />
         <StatCard
           icon={Stethoscope}
-          label="Now Serving"
+          label="Currently Called"
           value={stats.called}
           subtitle={queryErrors.visits ? 'Unavailable (query error)' : 'Active consultations'}
           accent="pink"

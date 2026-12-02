@@ -1,16 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, AlertCircle, Lock, Mail, Monitor } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const { session, role, loading, isConfigured, signIn } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedRole = searchParams.get('role');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const loginTitle =
+    requestedRole === 'doctor'
+      ? 'Doctor Login'
+      : requestedRole === 'desk'
+        ? 'Receptionist Login (Front Desk)'
+        : 'Staff Sign In';
+
+  const loginSubtitle =
+    requestedRole === 'doctor'
+      ? 'Sign in with your doctor account to view your consultation queue'
+      : requestedRole === 'desk'
+        ? 'Sign in with your receptionist account to register patients and monitor queues'
+        : 'Sign in with your clinic account to access your dashboard';
 
   useEffect(() => {
     if (loading || !session || !role) return;
@@ -64,7 +80,7 @@ export default function LoginPage() {
           <div className="highlight-item">
             <span className="highlight-dot blue" />
             <div>
-              <strong>Front Desk</strong>
+              <strong>Receptionist (Front Desk)</strong>
               <span>Register walk-ins, assign tokens, and monitor doctor queues.</span>
             </div>
           </div>
@@ -78,7 +94,7 @@ export default function LoginPage() {
           <div className="highlight-item">
             <span className="highlight-dot blue" />
             <div>
-              <strong>Public Queue Display</strong>
+              <strong>Public Display</strong>
               <span>Live waiting-room screen showing now serving &amp; next up tokens.</span>
             </div>
           </div>
@@ -86,15 +102,13 @@ export default function LoginPage() {
 
         <Link to="/display" className="btn btn-soft-pink">
           <Monitor size={17} />
-          <span>Open Public Queue Display</span>
+          <span>Open Public Display</span>
         </Link>
       </div>
 
       <section className="login-card" aria-labelledby="login-heading">
-        <h2 id="login-heading">Staff Sign In</h2>
-        <p className="card-subtitle">
-          Sign in with your clinic account to access your dashboard
-        </p>
+        <h2 id="login-heading">{loginTitle}</h2>
+        <p className="card-subtitle">{loginSubtitle}</p>
 
         {!isConfigured && (
           <div className="alert alert-warning">

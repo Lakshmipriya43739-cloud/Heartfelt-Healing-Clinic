@@ -79,7 +79,7 @@ export default function PatientRegistrationForm({
             Assign the next queue token via clinic registration
           </p>
         </div>
-        <span className="pill-accent">Walk-in / Desk</span>
+        <span className="pill-accent">Receptionist Desk</span>
       </div>
 
       {doctorsError && (
@@ -90,7 +90,7 @@ export default function PatientRegistrationForm({
 
       {!doctorsError && !loadingDoctors && doctors.length === 0 && (
         <div className="alert alert-warning" role="status">
-          No doctors are available for selection. Verify Front Desk read access on the <code>doctors</code> table.
+          No doctors are available for selection. Verify Receptionist read access on the <code>doctors</code> table.
         </div>
       )}
 

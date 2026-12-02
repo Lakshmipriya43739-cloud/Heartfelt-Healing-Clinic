@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Maximize2, Minimize2, Monitor, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Maximize2, Minimize2, Monitor, RefreshCw } from 'lucide-react';
 import { fetchPublicDisplay, isSupabaseConfigured } from '../lib/supabase';
 
 export default function PublicDisplayPage() {
@@ -131,6 +132,11 @@ export default function PublicDisplayPage() {
             {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
           </button>
+
+          <Link to="/" className="btn btn-primary">
+            <ArrowLeft size={15} />
+            <span>Back to Home</span>
+          </Link>
         </div>
       </div>
 
@@ -153,7 +159,7 @@ export default function PublicDisplayPage() {
         <section className="display-grid" aria-label="Doctor queue board">
           {rows.map((item, idx) => {
             const nextNumbers = Array.isArray(item.next_numbers)
-              ? item.next_numbers
+              ? item.next_numbers.slice(0, 3)
               : [];
 
             return (
@@ -177,10 +183,15 @@ export default function PublicDisplayPage() {
                   <div className="now-serving-number">
                     {item.now_serving != null ? `#${item.now_serving}` : '—'}
                   </div>
+                  {item.now_serving == null && (
+                    <span className="now-serving-empty">
+                      No patient currently called
+                    </span>
+                  )}
                 </div>
 
                 <div className="next-numbers-panel">
-                  <span className="next-numbers-label">NEXT IN QUEUE</span>
+                  <span className="next-numbers-label">NEXT THREE IN QUEUE</span>
                   {nextNumbers.length > 0 ? (
                     <div className="next-numbers-list">
                       {nextNumbers.map((num) => (
@@ -190,7 +201,9 @@ export default function PublicDisplayPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="next-numbers-empty">No tokens waiting</div>
+                    <div className="next-numbers-empty">
+                      No waiting queue numbers
+                    </div>
                   )}
                 </div>
               </article>

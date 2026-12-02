@@ -45,16 +45,26 @@ export default function DoctorDashboard() {
       setError('');
 
       try {
-        const [doctorRows, visitRows] = await Promise.all([
+        const [doctorsResult, visitsResult] = await Promise.allSettled([
           fetchDoctors(),
           fetchVisits({ visitDate: selectedDate, doctorId }),
         ]);
 
-        const me = doctorRows.find((d) => d.id === doctorId);
-        if (me?.name) {
-          setDoctorName(me.name);
+        if (doctorsResult.status === 'fulfilled') {
+          const me = doctorsResult.value.find((d) => d.id === doctorId);
+          if (me?.name) {
+            setDoctorName(me.name);
+          }
         }
-        setVisits(visitRows);
+
+        if (visitsResult.status === 'fulfilled') {
+          setVisits(visitsResult.value);
+        } else {
+          setVisits([]);
+          setError(
+            visitsResult.reason?.message || 'Failed to load doctor queue.'
+          );
+        }
       } catch (err) {
         setError(err.message || 'Failed to load doctor queue.');
       } finally {
@@ -120,6 +130,11 @@ export default function DoctorDashboard() {
   };
 
   const handleMarkDone = async () => {
+    const confirmed = window.confirm(
+      'This will mark all currently called visits for today as done. Continue?'
+    );
+    if (!confirmed) return;
+
     setError('');
     setFeedback(null);
     setActionLoading(true);
@@ -128,11 +143,11 @@ export default function DoctorDashboard() {
       await markDone();
       setFeedback({
         type: 'success',
-        message: 'Current consultation marked as done.',
+        message: 'All currently called visits for today have been marked as done.',
       });
       await loadDoctorData(true);
     } catch (err) {
-      setError(err.message || 'Could not mark consultation as done.');
+      setError(err.message || 'Could not mark consultations as done.');
     } finally {
       setActionLoading(false);
     }
@@ -187,32 +202,38 @@ export default function DoctorDashboard() {
 
       <section className="stats-grid" aria-label="Doctor queue summary">
         <StatCard
+          icon={Users}
+          label="Total Today"
+          value={error ? '—' : visits.length}
+          subtitle={error ? 'Unavailable' : `On ${selectedDate}`}
+          accent="blue"
+        />
+        <StatCard
           icon={Clock}
           label="Waiting"
-          value={waitingVisits.length}
-          subtitle="Ready to be called"
+          value={error ? '—' : waitingVisits.length}
+          subtitle={error ? 'Unavailable' : 'Ready to be called'}
           accent="blue"
         />
         <StatCard
           icon={Stethoscope}
           label="Currently Called"
-          value={calledVisits.length}
-          subtitle={currentPatient ? `Token #${currentPatient.queue_number}` : 'Idle'}
+          value={error ? '—' : calledVisits.length}
+          subtitle={
+            error
+              ? 'Unavailable'
+              : currentPatient
+                ? `Token #${currentPatient.queue_number}`
+                : 'Idle'
+          }
           accent="pink"
         />
         <StatCard
           icon={CheckCircle}
           label="Completed"
-          value={doneCount}
-          subtitle={`On ${selectedDate}`}
+          value={error ? '—' : doneCount}
+          subtitle={error ? 'Unavailable' : `On ${selectedDate}`}
           accent="neutral"
-        />
-        <StatCard
-          icon={Users}
-          label="Total Assigned"
-          value={visits.length}
-          subtitle="All statuses"
-          accent="blue"
         />
       </section>
 
@@ -255,7 +276,7 @@ export default function DoctorDashboard() {
             </div>
           ) : (
             <div className="empty-box">
-              No patient is currently called. Use <strong>Call Next Patient</strong> to
+              No patient is currently called. Use <strong>Call Next</strong> to
               begin.
             </div>
           )}
@@ -268,9 +289,7 @@ export default function DoctorDashboard() {
               disabled={actionLoading}
             >
               <PhoneCall size={18} />
-              <span>
-                {actionLoading ? 'Processing...' : 'Call Next Patient'}
-              </span>
+              <span>{actionLoading ? 'Processing...' : 'Call Next'}</span>
             </button>
 
             <button
@@ -280,9 +299,13 @@ export default function DoctorDashboard() {
               disabled={actionLoading || calledVisits.length === 0}
             >
               <CheckCheck size={18} />
-              <span>Mark Done</span>
+              <span>Done</span>
             </button>
           </div>
+          <p className="done-helper-note">
+            Note: Clicking <strong>Done</strong> marks all currently called
+            visits for today as done.
+          </p>
         </div>
 
         <div className="card next-up-card">
